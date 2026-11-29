@@ -1,6 +1,6 @@
 // A stand-in hub for theme previews, run in the visitor's browser: loaded first
 // in the theme's own page, it answers the five reads a theme may make from
-// generated data in the shapes hub 1.3.2 returns, through fetch,
+// generated data in the shapes the hub's public API returns, through fetch,
 // XMLHttpRequest and WebSocket. Values follow the clock, so a theme polling or
 // listening on the socket sees them move. When the hub's public API changes,
 // this file changes with it.
