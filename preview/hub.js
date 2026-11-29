@@ -78,6 +78,8 @@
     const { memTotal, diskTotal } = sizes(n.id)
     // Whole even GiB, so every half below is a whole number of bytes as well.
     const month = 2 * Math.round(noise(n.id, 8) * 400) * GiB
+    // Every third node's provider counts a GB as 10⁹ bytes, the allowance with it.
+    const base = n.id % 3 === 0 ? 1000 : 1024
     const total = month * 6
     const s = sample(n.id, now)
     const online = state !== "offline"
@@ -102,7 +104,7 @@
         : { last_seen: online ? now : now - OFFLINE_FOR, last_seen_ago: online ? 0 : OFFLINE_FOR }),
       billing_cycle: cycle, currency, price,
       expires_at: expires === null ? null : plusDays(expires), expires_in: expires,
-      traffic_limit: 1024 * GiB, traffic_mode: "sum", traffic_reset_day: 1, month_start: today().slice(0, 8) + "01",
+      traffic_limit: 1024 * base ** 3, traffic_base: base, traffic_mode: "sum", traffic_reset_day: 1, month_start: today().slice(0, 8) + "01",
       month_rx: month, month_tx: month / 2, month_used: month * 1.5,
       day_rx: Math.round(month / 20), day_tx: Math.round(month / 40), total_rx: total, total_tx: total / 2,
     }
