@@ -41,10 +41,11 @@ https://github.com/ayingQAQ/monitor-theme-omarchy
 https://github.com/NSJLUCAS/football-monitor
 https://github.com/ayingQAQ/monitor-ascii-pond
 https://github.com/exing567/monitor-theme-ascii-probe
-
-https://github.com/allen0039/monitor-theme-Qingyu
 https://github.com/ywz98280/minimalist-probe-vision-theme
 https://github.com/3922510-creator/monitor-theme-paper
 https://github.com/jeannnz/monitor-theme-vibe
 https://github.com/akanotanin/monitor-theme-niwatori
 https://github.com/Ethan2258/monitor-theme-Glyphscape
+https://github.com/akanotanin/monitor-theme-sutadyu
+https://github.com/arimrs/monitor-theme-hello-world
+https://github.com/allen0039/monitor-theme-Qingyu
