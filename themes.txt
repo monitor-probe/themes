@@ -49,3 +49,4 @@ https://github.com/Ethan2258/monitor-theme-Glyphscape
 https://github.com/akanotanin/monitor-theme-sutadyu
 https://github.com/arimrs/monitor-theme-hello-world
 https://github.com/allen0039/monitor-theme-Qingyu
+https://github.com/52Lxcloud/monitor-winter-trio
