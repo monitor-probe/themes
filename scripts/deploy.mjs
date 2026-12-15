@@ -19,6 +19,9 @@ import path from "node:path"
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const OUT = path.join(ROOT, "out")
+// The version package-lock.json fixes: it runs with the account's token, so a
+// new release is taken by a commit here rather than on the next run.
+const WRANGLER = path.join(ROOT, "node_modules", ".bin", "wrangler")
 const { CLOUDFLARE_API_TOKEN: TOKEN, CLOUDFLARE_ACCOUNT_ID: ACCOUNT } = process.env
 if (!TOKEN || !ACCOUNT) throw new Error("CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are required")
 
@@ -38,7 +41,7 @@ async function cloudflare(url, init = {}) {
 async function deploy(dir, branch) {
   for (let attempt = 1; ; attempt++) {
     try {
-      execFileSync("npx", ["--yes", "wrangler@4", "pages", "deploy", dir, "--project-name", project,
+      execFileSync(WRANGLER, ["pages", "deploy", dir, "--project-name", project,
         "--branch", branch, "--commit-dirty=true"], { cwd: ROOT, stdio: "inherit" })
       return
     } catch (e) {

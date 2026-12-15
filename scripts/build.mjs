@@ -1,6 +1,6 @@
 // Checks every theme in themes.txt against a real hub and writes the site.
 //
-//   node scripts/build.mjs <hub binary> [--base <themes.txt of the target branch>]
+//   node scripts/build.mjs <hub binary> [--base <themes.txt of the target branch> [--added-only]]
 //
 // Output in out/: site/ (the gallery, themes.json, previews/) and
 // themes/<alias>/ (one preview deployment per theme).
@@ -10,15 +10,22 @@
 // the hub cannot be reached, leaving the site as it was. With --base, only
 // entries absent from that list can cause a 2: a pull request is not failed for
 // a theme it did not add.
+//
+// --added-only skips the entries of that list already on the live site, taking
+// their names from its themes.json. Each entry checked costs four GitHub API
+// requests, and the token of a workflow run is allowed 1000 an hour across the
+// repository. The output then holds only what was checked and is not deployable.
 
 import { spawn, execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import sharp from "sharp"
 
 const [hubBinary, ...rest] = process.argv.slice(2)
 const base = rest[0] === "--base" ? rest[1] : null
-if (!hubBinary) throw new Error("usage: build.mjs <hub binary> [--base <file>]")
+const addedOnly = rest[2] === "--added-only"
+if (!hubBinary) throw new Error("usage: build.mjs <hub binary> [--base <file> [--added-only]]")
 
 const ROOT = path.resolve(import.meta.dirname, "..")
 const OUT = path.join(ROOT, "out")
@@ -174,7 +181,9 @@ async function check(line, cookie, themes) {
   if (release.tag_name.replace(/^v/, "") !== theme.version) {
     problems.push(`theme.json 的 version 是 ${JSON.stringify(theme.version)}，与 tag ${release.tag_name} 不符`)
   }
+  let shot
   if (!fs.existsSync(path.join(dir, "preview.png"))) problems.push("主题包里没有 preview.png")
+  else shot = await thumbnail(path.join(dir, "preview.png")).catch(() => problems.push("preview.png 不是能打开的图片"))
   const name = alias(theme.short)
   if (name.length > MAX_ALIAS) problems.push(`short 超过 ${MAX_ALIAS} 个字符`)
   if (name === "main") problems.push("short 不能是 main")
@@ -187,6 +196,7 @@ async function check(line, cookie, themes) {
 
   return {
     dir,
+    shot,
     entry: {
       name: theme.name,
       short: theme.short,
@@ -202,6 +212,14 @@ async function check(line, cookie, themes) {
 }
 
 // ---- output ----
+
+// What the gallery's card shows of a screenshot: its top, at 16:10. Cards are
+// about 375 CSS pixels wide, so 800 covers a display of twice the density. The
+// 54 screenshots of 2026-12-15 came to 36.8 MB as their authors made them and
+// to 1.6 MB as WebP at this width.
+function thumbnail(file) {
+  return sharp(file).resize({ width: 800, height: 500, fit: "cover", position: "top" }).webp({ quality: 80 }).toBuffer()
+}
 
 // First in <head>, so the stand-in hub is in place before any of the theme's
 // scripts runs. Without a <head>, right after the doctype: anything before it
@@ -235,12 +253,26 @@ function apiDigest() {
   return hash.digest("hex").slice(0, 16)
 }
 
+// The themes on the live site, or none when it cannot be read: every entry is
+// then checked in full.
+async function liveThemes() {
+  return fetch(`https://${PROJECT}.pages.dev/themes.json`, { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null))
+    .then((index) => index?.themes ?? [], () => [])
+}
+
 async function main() {
   const known = base && fs.existsSync(base) ? new Set(entries(base).map((l) => l.toLowerCase())) : null
   const isNew = (line) => !known || !known.has(line.toLowerCase())
   // Entries already listed go first, so that a line a pull request inserts
   // above one of them cannot take its preview address and still pass.
   const lines = entries(path.join(ROOT, "themes.txt")).sort((a, b) => isNew(a) - isNew(b))
+  // Live themes whose entry this run skips. One whose line is gone or changed is
+  // left out, so that a theme moving to another address does not clash with
+  // itself; a listed one not live yet is checked like a new one.
+  const kept = new Set(lines.filter((l) => !isNew(l)).map((l) => l.toLowerCase()))
+  const live = addedOnly ? (await liveThemes()).filter((t) => kept.has(t.repo.toLowerCase())) : []
+  const skipped = new Set(live.map((t) => t.repo.toLowerCase()))
 
   for (const dir of ["site", "themes"]) fs.rmSync(path.join(OUT, dir), { recursive: true, force: true })
   fs.cpSync(path.join(ROOT, "site"), path.join(OUT, "site"), { recursive: true })
@@ -255,11 +287,12 @@ async function main() {
     seen.add(line.toLowerCase())
     try {
       if (duplicate) throw new Error("重复登记")
-      const { dir, entry } = await check(line, cookie, themes)
-      const clash = listed.find((t) => t.alias === entry.alias)
+      if (skipped.has(line.toLowerCase())) continue
+      const { dir, shot, entry } = await check(line, cookie, themes)
+      const clash = [...live, ...listed].find((t) => t.alias === entry.alias)
       if (clash) throw new Error(`short 与已收录的 ${clash.repo} 冲突（预览地址都是 ${entry.alias}）`)
       preview(path.join(dir, "dist"), path.join(OUT, "themes", entry.alias))
-      fs.copyFileSync(path.join(dir, "preview.png"), path.join(OUT, "site", "previews", `${entry.alias}.png`))
+      fs.writeFileSync(path.join(OUT, "site", "previews", `${entry.alias}.webp`), shot)
       listed.push(entry)
       console.log(`ok    ${line} → ${entry.short} ${entry.version}`)
     } catch (e) {
@@ -274,7 +307,7 @@ async function main() {
   fs.writeFileSync(path.join(OUT, "site", "themes.json"), JSON.stringify(index, null, 2))
 
   const summary = [
-    `收录 ${listed.length} 个，未通过 ${failed.length} 个`,
+    `通过 ${listed.length} 个，未通过 ${failed.length} 个${live.length ? `，已在线上、未重查 ${live.length} 个` : ""}`,
     ...failed.map((f) => `- ${f.new ? "" : "（已收录）"}${f.line}：${f.reason}`),
   ].join("\n")
   console.log(`\n${summary}`)
