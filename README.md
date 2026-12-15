@@ -42,21 +42,6 @@ PR 的检查会下载你仓库最新正式 release 里的 `theme.tar.gz`，装�
 - 最新 release 没通过检查时，主题从网站下架，在线预览也一并删除；修好后发新 release，下次更新时自动恢复。
 - 不想再被收录，提 PR 删掉 `themes.txt` 里的那一行。
 
-## 在线预览
-
-每个主题部署在自己的子域名下，路径和装在 hub 上时一样：`/assets/...`、客户端路由、刷新详情页都能用。
-
-`/api` 由 `preview/hub.js` 里的一个假 hub 在浏览器里回答：它注入在每个页面的 `<head>` 最前面，接管页面里对 `/api` 的 `fetch`、`XMLHttpRequest` 和 WebSocket，不发网络请求，形状与 hub 的公开接口一致：
-
-- `GET /api/me`、`/api/nodes`、`/api/nodes/{id}/metrics`、`/api/themes/{short}/config`、`/api/ws`，WebSocket 每 2 秒推送一次
-- 30 个节点，各有自己的系统、架构、虚拟化和配置，包括离线（不到一小时、几小时、几天）、刚连上还没上报、分组、没有国家、没有 swap、已过期和今天到期、多种货币与付款周期、公开备注、超长名字，还有一台没有分配探测
-- 流量额度有限量和不限量，四种计费方式（`traffic_mode`）和不同的重置日都有，有的会超额；部分商家按千进制计流量（`traffic_base` 为 1000）。hub 1.5.2 及更早的版本不下发 `traffic_base`，主题读不到时按 1024 处理
-- 数据按时间算出，同一时刻谁打开都一样；今日、本月与累计流量随网速增长，和历史图表对得上。日期按 UTC+8
-- 未登录，主题设置为空，主题按自己的默认值显示；写操作一律拒绝，`/admin` 没有后台
-- 在 Service Worker 或 Web Worker 里发出的 `/api` 请求接管不到，拿不到数据
-
-包里的 `_worker.js`、`_routes.json`、`_redirects`、`_headers`、`404.html` 会在部署前删掉：它们在 Cloudflare Pages 上会被当作服务端代码或配置。
-
 ## 许可证
 
 本仓库的代码以 [MIT](LICENSE) 许可发布。各主题的许可证见各自的仓库。
