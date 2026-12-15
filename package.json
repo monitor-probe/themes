@@ -1,0 +1,12 @@
+{
+  "name": "monitor-themes",
+  "private": true,
+  "description": "Build and deploy scripts of the Monitor theme gallery",
+  "license": "MIT",
+  "dependencies": {
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "wrangler": "4.173.1"
+  }
+}

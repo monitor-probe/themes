@@ -57,6 +57,7 @@
     display: flex; flex-direction: column; overflow: hidden;
     border: 1px solid var(--border); border-radius: var(--radius); background: var(--card);
   }
+  .card[hidden] { display: none; }
   .shot { display: block; aspect-ratio: 16 / 10; overflow: hidden; background: var(--muted); border-bottom: 1px solid var(--border); }
   .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
   .body { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; flex: 1; }
@@ -95,10 +96,10 @@
     </p>
     <div class="bar">
       <input id="q" type="search" placeholder="搜索名称、作者、简介" aria-label="搜索主题" autocomplete="off">
-      <span class="count" id="count"></span>
+      <span class="count" id="count" role="status"></span>
     </div>
   </header>
-  <main class="grid" id="grid" aria-live="polite"><p class="empty">正在加载…</p></main>
+  <main class="grid" id="grid"><p class="empty">正在加载…</p></main>
   <footer>
     <p>预览页里的节点和数字都是生成的，不对应任何真实服务器。</p>
     <p>主题是在访客浏览器里运行的第三方代码，和 hub 同源，只装信得过的来源。主题由作者在各自的仓库里维护。</p>
@@ -109,7 +110,7 @@
   const grid = document.getElementById("grid")
   const count = document.getElementById("count")
   const q = document.getElementById("q")
-  let themes = [], project = ""
+  let cards = [], project = ""
 
   const el = (tag, props = {}, ...children) => {
     const node = Object.assign(document.createElement(tag), props)
@@ -117,6 +118,7 @@
     return node
   }
   const day = (iso) => iso.slice(0, 10)
+  const none = el("p", { className: "empty", textContent: "没有匹配的主题", hidden: true })
 
   async function copy(button, text) {
     try {
@@ -137,7 +139,7 @@
     const meta = [t.author, t.version && `v${t.version}`, `${day(t.released)} 更新`].filter(Boolean).join(" · ")
     return el("article", { className: "card" },
       el("a", { className: "shot", href: preview, target: "_blank", rel: "noopener", ariaLabel: `在线预览 ${t.name}` },
-        el("img", { src: `previews/${t.alias}.png`, alt: `${t.name} 截图`, loading: "lazy", decoding: "async" })),
+        el("img", { src: `previews/${t.alias}.webp`, alt: `${t.name} 截图`, loading: "lazy", decoding: "async" })),
       el("div", { className: "body" },
         title,
         el("p", { className: "meta", textContent: meta }),
@@ -148,25 +150,31 @@
           el("a", { className: "btn src", href: t.repo, target: "_blank", rel: "noopener", textContent: "源码" }))))
   }
 
-  function render() {
+  // Cards are hidden rather than rebuilt, which keeps their decoded images.
+  function filter() {
     const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
-    const shown = themes.filter((t) => {
-      const text = [t.name, t.short, t.author, t.description, t.repo].join(" ").toLowerCase()
-      return words.every((w) => text.includes(w))
-    })
-    count.textContent = words.length ? `${shown.length} / ${themes.length} 个主题` : `${themes.length} 个主题`
-    grid.replaceChildren(...(shown.length ? shown.map(card) : [el("p", { className: "empty", textContent: "没有匹配的主题" })]))
+    let shown = 0
+    for (const { node, text } of cards) {
+      node.hidden = !words.every((w) => text.includes(w))
+      if (!node.hidden) shown++
+    }
+    none.hidden = shown > 0
+    count.textContent = words.length ? `${shown} / ${cards.length} 个主题` : `${cards.length} 个主题`
   }
 
   fetch("themes.json", { cache: "no-cache" })
     .then((r) => (r.ok ? r.json() : Promise.reject()))
     .then((index) => {
-      themes = index.themes
       project = index.project
-      render()
-      q.addEventListener("input", render)
+      cards = index.themes.map((t) => ({
+        node: card(t),
+        text: [t.name, t.short, t.author, t.description, t.repo].join(" ").toLowerCase(),
+      }))
+      grid.replaceChildren(...cards.map((c) => c.node), none)
+      filter()
+      q.addEventListener("input", filter)
     })
-    .catch(() => grid.replaceChildren(el("p", { className: "empty", textContent: "主题列表加载失败，稍后刷新再试" })))
+    .catch(() => grid.replaceChildren(el("p", { className: "empty", role: "alert", textContent: "主题列表加载失败，稍后刷新再试" })))
 </script>
 </body>
 </html>

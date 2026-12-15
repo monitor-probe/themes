@@ -25,6 +25,7 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci
       - run: gh release download -R monitor-probe/monitor -p monitor-hub-x86_64-unknown-linux-musl -D "$RUNNER_TEMP" && chmod +x "$RUNNER_TEMP/monitor-hub-x86_64-unknown-linux-musl"
         env:
           GH_TOKEN: ${{ github.token }}

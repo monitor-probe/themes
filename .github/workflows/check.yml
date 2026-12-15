@@ -12,9 +12,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Installs every listed theme into the latest hub, as deploy.yml does. Only an
-  # entry this pull request adds can fail it; problems with themes already
-  # listed are reported in the summary.
+  # Installs the themes this pull request adds into the latest hub, as deploy.yml
+  # does with all of them. A pull request that touches anything besides
+  # themes.txt has every theme installed, to exercise what it changes; problems
+  # with themes already listed are then reported in the summary without failing it.
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -23,10 +24,14 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
+      - run: npm ci --omit=dev
       - run: git fetch --depth=1 origin "$GITHUB_BASE_REF" && git show FETCH_HEAD:themes.txt > "$RUNNER_TEMP/base.txt"
       - run: gh release download -R monitor-probe/monitor -p monitor-hub-x86_64-unknown-linux-musl -D "$RUNNER_TEMP" && chmod +x "$RUNNER_TEMP/monitor-hub-x86_64-unknown-linux-musl"
         env:
           GH_TOKEN: ${{ github.token }}
-      - run: node scripts/build.mjs "$RUNNER_TEMP/monitor-hub-x86_64-unknown-linux-musl" --base "$RUNNER_TEMP/base.txt"
+      - run: |
+          added_only=
+          if [ "$(git diff --name-only FETCH_HEAD HEAD)" = themes.txt ]; then added_only=--added-only; fi
+          node scripts/build.mjs "$RUNNER_TEMP/monitor-hub-x86_64-unknown-linux-musl" --base "$RUNNER_TEMP/base.txt" $added_only
         env:
           GITHUB_TOKEN: ${{ github.token }}
