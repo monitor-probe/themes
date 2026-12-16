@@ -53,3 +53,4 @@ https://github.com/52Lxcloud/monitor-winter-trio
 https://github.com/sanqixy-sudo/monitor-theme-timefall
 https://github.com/Karal23/monitor-theme-watchline
 https://github.com/Karal23/monitor-theme-commedia
+https://github.com/Karal23/monitor-theme-epicycle
