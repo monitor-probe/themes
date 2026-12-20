@@ -55,3 +55,4 @@ https://github.com/Karal23/monitor-theme-watchline
 https://github.com/Karal23/monitor-theme-commedia
 https://github.com/Karal23/monitor-theme-epicycle
 https://github.com/akanotanin/monitor-theme-pelagia
+https://github.com/newemperor221/monitor-theme-airspace
